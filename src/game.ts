@@ -12,7 +12,7 @@ export type SubstageSummary={kind:'battle';outcome:'victory'|'death';monster:str
 export type LogEntry={stage:number;step:number;round?:number;kind:LogKind;message:string;detail?:string;attack?:AttackLog;substage?:SubstageSummary};
 // Strings are retained for compatibility with saves made before structured logging.
 export type AdventureLog=LogEntry|string;
-export type Run={stage:number;step:number;hp:number;phase:'fight'|'choice';monster:Monster;enemyHp:number;actor:'player'|'enemy';round:number;choices:Route[];reward:Rewards;log:AdventureLog[]};
+export type Run={stage:number;step:number;hp:number;phase:'fight'|'impact'|'outcome'|'choice';monster:Monster;enemyHp:number;actor:'player'|'enemy';round:number;choices:Route[];reward:Rewards;log:AdventureLog[]};
 export type Result={reason:'death'|'return'|'clear';stage:number;step:number;reward:Rewards;from:number;to:number;log?:AdventureLog[]};
 export type Stage={stage:number;mask:number;cleared:boolean};
 export type Core={id:1;revision:number;level:number;xp:number;gold:number;weapon:string|null;armor:string|null;unlocked:number;selected:number;speed:1|2|4;run:Run|null;candidate:{itemId:string;a:number;b:number}|null;result:Result|null;history?:Result[]};
@@ -65,7 +65,7 @@ function advance(r:Run){r.phase='choice';r.choices=routes(r.stage,r.step+1);push
 export function finish(s:State,reason:Result['reason']){
   const r=s.core.run;if(!r)return;
   const c=s.core,from=c.level,oldHp=r.hp;
-  if(reason==='death')pushLog(r,'danger','모험가 사망','추가 패널티 없음 · 누적 보상 유지',undefined,undefined,battleSummary(r,'death'));
+  if(reason==='death'&&r.phase!=='outcome')pushLog(r,'danger','모험가 사망','추가 패널티 없음 · 누적 보상 유지',undefined,undefined,battleSummary(r,'death'));
   if(reason==='return')pushLog(r,'event','귀환 선택');
   if(reason==='clear'){c.unlocked=Math.max(c.unlocked,r.stage+1);c.selected=c.unlocked;pushLog(r,'reward',`스테이지 ${r.stage} 공략 완료`,`다음 스테이지 ${r.stage+1} 해금`);}
   c.gold+=r.reward.gold;c.xp+=r.reward.xp;s.items.push(...r.reward.items);
@@ -76,8 +76,26 @@ export function finish(s:State,reason:Result['reason']){
   const result:Result={reason,stage:r.stage,step:r.step,reward:r.reward,from,to:c.level,log:r.log};
   c.result=result;c.history=[structuredClone(result),...(c.history??[])].slice(0,10);c.run=null;
 }
+// Resolve once, after the final hit has had time to remain on screen.
+function settleBattle(s:State,r:Run){
+  if(r.phase!=='impact')return;
+  if(r.hp===0){
+    pushLog(r,'danger','모험가 사망','추가 패널티 없음 · 누적 보상 유지',undefined,undefined,battleSummary(r,'death'));
+  }else if(r.enemyHp===0){
+    const e=r.monster,bonus=first(s,r.stage,r.step),xp=exp(r.stage,e.level,bonus),g1=dice(e.level),g2=dice(e.level),gold=g1+g2,drop=dice(20),threshold=19-e.grade;
+    r.reward.gold+=gold;r.reward.xp+=xp;
+    pushLog(r,'event',`${e.grade===3?'보스 처치':'전투 승리'} · ${e.name}`,`모험가 HP ${r.hp}/${stats(s).hp}`,undefined,undefined,battleSummary(r,'victory'));
+    pushLog(r,'reward',`+${gold} G · +${xp} XP${bonus?' (첫 공략 +10%)':''}`,`골드 2d${e.level}: ${g1} + ${g2} · XP ${e.level} × (${r.stage}+9+${bonus?1:0})`);
+    if(drop>threshold){const i=createItem(e.level);r.reward.items.push(i);itemLog(r,i,`드랍 d20 ${drop}`,`기준 > ${threshold} · 확률 ${(e.grade+1)*5}%`);}
+    else pushLog(r,'reward',`장비 없음 · d20 ${drop}`,`필요 d20 > ${threshold} · 확률 ${(e.grade+1)*5}%`);
+    mark(s,r.stage,r.step,r.step===10);
+  }else return;
+  r.phase='outcome';
+}
 export function turn(s:State){
-  const r=s.core.run;if(!r||r.phase!=='fight')return;
+  const r=s.core.run;if(!r||r.phase==='choice')return;
+  if(r.phase==='impact'){settleBattle(s,r);return;}
+  if(r.phase==='outcome'){if(r.hp===0)finish(s,'death');else if(r.step===10)finish(s,'clear');else advance(r);return;}
   const p=stats(s),m=monsterStats(r.monster),roll=dice(20),player=r.actor==='player',a=player?p:m,b=player?m:p,damage=attack(a,b,roll);
   const before=player?r.enemyHp:r.hp,after=Math.max(0,before-damage),target=player?r.monster.name:'모험가',actor=player?'모험가':r.monster.name;
   const kind:LogKind=damage===0?'miss':roll===20?'critical':player?'player':'enemy';
@@ -86,19 +104,10 @@ export function turn(s:State){
   pushLog(r,kind,`${actor} → ${target} · d20 ${roll} · ${damage===0?'빗나감':(roll===20?'치명타 ':'')+damage+' 피해'} · HP ${before} → ${after}`,`${check} · ${formula}`,r.round,{side:player?'player':'enemy',name:actor,target,roll,damage,before,after});
   if(player){
     r.enemyHp=after;
-    if(r.enemyHp===0){
-      const e=r.monster,bonus=first(s,r.stage,r.step),xp=exp(r.stage,e.level,bonus),g1=dice(e.level),g2=dice(e.level),gold=g1+g2,drop=dice(20),threshold=19-e.grade;
-      r.reward.gold+=gold;r.reward.xp+=xp;
-      pushLog(r,'event',`${e.grade===3?'보스 처치':'전투 승리'} · ${e.name}`,`모험가 HP ${r.hp}/${p.hp}`,undefined,undefined,battleSummary(r,'victory'));
-      pushLog(r,'reward',`+${gold} G · +${xp} XP${bonus?' (첫 공략 +10%)':''}`,`골드 2d${e.level}: ${g1} + ${g2} · XP ${e.level} × (${r.stage}+9+${bonus?1:0})`);
-      if(drop>threshold){const i=createItem(e.level);r.reward.items.push(i);itemLog(r,i,`드랍 d20 ${drop}`,`기준 > ${threshold} · 확률 ${(e.grade+1)*5}%`);}
-      else pushLog(r,'reward',`장비 없음 · d20 ${drop}`,`필요 d20 > ${threshold} · 확률 ${(e.grade+1)*5}%`);
-      mark(s,r.stage,r.step,r.step===10);
-      if(r.step===10)finish(s,'clear');else advance(r);return;
-    }
+    if(r.enemyHp===0){r.phase='impact';return;}
     r.actor='enemy';
   }else{
-    r.hp=after;if(r.hp===0){finish(s,'death');return;}r.actor='player';r.round++;
+    r.hp=after;if(r.hp===0){r.phase='impact';return;}r.actor='player';r.round++;
   }
 }
 export function choose(s:State,index:number){

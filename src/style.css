@@ -348,3 +348,17 @@
 @media (min-width:900px) and (max-height:600px){
   .run-logs .compact-logs,.choice-shell .run-logs .compact-logs{height:clamp(240px,calc(100dvh - 120px),440px)}
 }
+
+/* Persisted final-hit and result presentation stages. */
+.defeated-fighter .sprite-art{filter:grayscale(.85) brightness(.65);opacity:.7}
+.defeated-fighter .track i{background:#a95d55}
+.final-impact{color:#f0b28a;font-weight:700;padding:7px 6px;border:1px solid #6d5243;border-radius:6px;background:#30251e}
+.battle-outcome{margin-top:12px;padding:12px;border:1px solid;border-radius:8px;text-align:center;animation:outcome-appear .22s ease-out both}
+.battle-outcome>strong{display:block;font-size:clamp(20px,3vw,28px);line-height:1.2;letter-spacing:1px}
+.battle-outcome>span{display:block;font-size:12px;margin-top:3px}
+.outcome-win{color:#f2d18e;border-color:#a98b4e;background:linear-gradient(115deg,#463a21,#2d291e);box-shadow:inset 0 0 20px #ba914626}
+.outcome-loss{color:#f4ada5;border-color:#a76058;background:linear-gradient(115deg,#452825,#2f2021);box-shadow:inset 0 0 20px #cb635526}
+.battle-outcome .substage-stats{max-width:520px;margin:7px auto 0;color:#ece8de}
+@keyframes outcome-appear{from{opacity:.65;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:600px){.final-impact{padding:5px 4px}.battle-outcome{padding:7px;margin-top:6px}.battle-outcome>strong{font-size:20px}.battle-outcome>span{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.battle-outcome{animation:none}}
