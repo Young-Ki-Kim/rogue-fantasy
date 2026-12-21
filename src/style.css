@@ -227,3 +227,26 @@
  .route-rewards span{gap:4px}
  .choice-shell .run-logs .compact-logs{max-height:145px}
 }
+
+/* Completed substage result statistics */
+.substage-stats{margin-top:7px;padding-top:6px;border-top:1px solid #625a44;font-size:12px;color:#dbe2dc;text-align:left}
+.substage-title{display:flex;justify-content:space-between;align-items:center;gap:7px;margin-bottom:4px}
+.substage-title b{color:#e9e1ce;font-size:12px}
+.substage-title span{color:#bcb6a5;font-size:11px;font-variant-numeric:tabular-nums}
+.substage-mini{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 10px;font-size:11px;color:#bfc5bf}
+.substage-mini span{display:flex;justify-content:space-between;align-items:baseline;gap:4px}
+.substage-mini b{color:#f1e7cf;font-variant-numeric:tabular-nums}
+.substage-mini .substage-hp{grid-column:1/-1}
+.substage-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px;font-variant-numeric:tabular-nums}
+.substage-table th,.substage-table td{padding:5px 4px;border-bottom:1px solid #ffffff15;text-align:center;overflow-wrap:anywhere}
+.substage-table th:first-child{text-align:left;color:#bfc5bf;font-weight:500}
+.substage-table thead th:nth-child(2){color:#9ed7ad}
+.substage-table thead th:nth-child(3){color:#f59e93}
+.substage-special{display:flex;justify-content:center;gap:9px;font-size:11px;color:#aebbb7;flex-wrap:wrap}
+.choice-shell .run-logs .compact-logs{max-height:245px}
+@media(max-width:600px){
+ .choice-shell .run-logs .compact-logs{max-height:200px}
+ .substage-table th,.substage-table td{padding:4px 2px;font-size:11px}
+ .substage-title{margin-bottom:3px}
+ .substage-mini{gap:2px 8px}
+}

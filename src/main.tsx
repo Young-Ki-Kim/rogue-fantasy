@@ -15,14 +15,8 @@ function Sprite({name,grade}:{name:string;grade?:G.Grade}){
   if(index<0)return null;
   return <span className={'sprite-frame'+(grade!==undefined?' g'+grade:'')} title={name} role="img" aria-label={name}><span className="sprite-art" style={{backgroundPosition:`${(index%5)*25}% ${Math.floor(index/5)*100/3}%`}}/></span>;
 }
-function attackInfo(l:G.LogEntry):G.AttackLog|undefined{
-  if(l.attack)return l.attack;
-  // Earlier structured saves carried attack data in the message.
-  const match=l.message.match(/^(.+?) → (.+?) · d20 (\d+) · (빗나감|(?:치명타 )?(\d+) 피해) · HP (\d+) → (\d+)$/);
-  if(!match)return undefined;
-  return {side:match[1]==='모험가'?'player':'enemy',name:match[1],target:match[2],roll:Number(match[3]),damage:Number(match[5]??0),before:Number(match[6]),after:Number(match[7])};
-}
-type JournalRow={l:G.AdventureLog;index:number;victory?:{title:string;reward:G.LogEntry;drop:G.LogEntry;summary?:string;first:boolean;gold:number;xp:number}};
+const attackInfo=G.readAttack;
+type JournalRow={l:G.AdventureLog;index:number;victory?:{title:string;reward:G.LogEntry;drop:G.LogEntry;summary?:string;substage?:G.SubstageSummary;first:boolean;gold:number;xp:number}};
 function journalRows(log:G.AdventureLog[]):JournalRow[]{
   const rows:JournalRow[]=[];
   for(let i=0;i<log.length;i++){
@@ -31,7 +25,7 @@ function journalRows(log:G.AdventureLog[]):JournalRow[]{
     if(typeof l==='object'&&l.kind==='event'&&/^(전투 승리|보스 처치) · /.test(l.message)&&typeof reward==='object'&&typeof drop==='object'&&reward.stage===l.stage&&reward.step===l.step&&drop.stage===l.stage&&drop.step===l.step){
       const values=reward.message.match(/^\+(\d+) G · \+(\d+) XP(?: \(첫 공략 \+10%\))?$/);
       if(values&&(/장비 없음/.test(drop.message)||drop.kind==='item')){
-        rows.push({l,index:i,victory:{title:l.message.replace('전투 승리 · ','').replace('보스 처치 · ','')+(l.message.startsWith('보스')?' 보스 처치':' 처치'),reward,drop,summary:l.detail,first:reward.message.includes('첫 공략'),gold:Number(values[1]),xp:Number(values[2])}});i+=2;continue;
+        rows.push({l,index:i,victory:{title:l.message.replace('전투 승리 · ','').replace('보스 처치 · ','')+(l.message.startsWith('보스')?' 보스 처치':' 처치'),reward,drop,summary:l.detail,substage:l.substage,first:reward.message.includes('첫 공략'),gold:Number(values[1]),xp:Number(values[2])}});i+=2;continue;
       }
     }
     rows.push({l,index:i});
@@ -58,13 +52,31 @@ function diceDetail(l:G.LogEntry){
   const remainder=l.detail?.replace(/(?:기준|필요 d20|d20)\s*>\s*\d+\s*·?\s*/,'').trim();
   return `장비 판정: 주사위 ${roll}/20 · 성공 ${need===20?'20':need+'~20'}${remainder?' · '+remainder:''}`;
 }
-function VictoryCard({v,detail}:{v:NonNullable<JournalRow['victory']>;detail:boolean}){
+function SubstageStats({summary,full=false}:{summary:G.SubstageSummary;full?:boolean}){
+  if(summary.kind!=='battle')return <div className="substage-special"><span>전투 없음</span><span>HP {fmt(summary.hpStart)} → {fmt(summary.hpEnd)}</span></div>;
+  const {player:p,enemy:e}=summary;
+  const rate=(x:G.SideSummary)=>x.attacks?`${Math.round(x.hits/x.attacks*100)}%`:'—';
+  const metrics:[string,string,string][]=[
+    ['공격',fmt(p.attacks)+'회',fmt(e.attacks)+'회'],
+    ['명중',fmt(p.hits)+'회',fmt(e.hits)+'회'],
+    ['빗나감',fmt(p.misses)+'회',fmt(e.misses)+'회'],
+    ['명중률',rate(p),rate(e)],
+    ['치명타',fmt(p.criticals)+'회',fmt(e.criticals)+'회'],
+    ['가한 피해',fmt(p.damage),fmt(e.damage)],
+    ['HP 변화',fmt(p.hpStart)+' → '+fmt(p.hpEnd),fmt(e.hpStart)+' → '+fmt(e.hpEnd)]
+  ];
+  return <div className="substage-stats"><div className="substage-title"><b>전투 통계</b><span>{fmt(summary.rounds)} 라운드</span></div>
+    {!summary.complete&&<p className="muted">이전 로그 일부 누락 · 남은 기록 기준</p>}
+    {full?<table className="substage-table"><thead><tr><th scope="col">항목</th><th scope="col">모험가</th><th scope="col">{summary.monster}</th></tr></thead><tbody>{metrics.map(([label,pv,ev])=><tr key={label}><th scope="row">{label}</th><td>{pv}</td><td>{ev}</td></tr>)}</tbody></table>:<div className="substage-mini"><span>명중률 <b>{rate(p)}</b></span><span>치명타 <b>{fmt(p.criticals)}회</b></span><span>가한 피해 <b>{fmt(p.damage)}</b></span><span>받은 피해 <b>{fmt(e.damage)}</b></span><span className="substage-hp">모험가 HP <b>{fmt(p.hpStart)} → {fmt(p.hpEnd)}</b></span></div>}
+  </div>;
+}
+function VictoryCard({v,detail,full}:{v:NonNullable<JournalRow['victory']>;detail:boolean;full:boolean}){
   const hasItem=v.drop.kind==='item';
   const item=v.drop.message.replace(/^드랍 d20 \d+ · /,'').replace(/^장비 획득 · /,'');
   return <div className="victory-log"><div className="victory-title"><span className="victory-mark">✓</span><b>{v.title}</b><span className="victory-status">승리</span></div>
     <div className="victory-rewards"><span><small>골드</small><strong>+{fmt(v.gold)} G</strong></span><span><small>경험치{v.first&&<em> · 첫 공략 +10%</em>}</small><strong>+{fmt(v.xp)} XP</strong></span></div>
     <div className={'victory-drop '+(hasItem?'log-item':'muted')}>{hasItem?'장비 획득 · '+item:'장비 드랍 실패'}</div>
-    {detail&&<div className="log-detail">{v.summary&&<small>{v.summary}</small>}{v.reward.detail&&<small>{v.reward.detail.replace('골드 2d','골드 주사위 2d')}</small>}{diceDetail(v.drop)&&<small>{diceDetail(v.drop)}</small>}</div>}
+    {v.substage&&<SubstageStats summary={v.substage} full={full}/>}{detail&&<div className="log-detail">{v.summary&&<small>{v.summary}</small>}{v.reward.detail&&<small>{v.reward.detail.replace('골드 2d','골드 주사위 2d')}</small>}{diceDetail(v.drop)&&<small>{diceDetail(v.drop)}</small>}</div>}
   </div>;
 }
 function LogList({log,detail=false,group=false,follow=false,filter='all'}:{log:G.AdventureLog[];detail?:boolean;group?:boolean;follow?:boolean;filter?:string}){
@@ -88,7 +100,7 @@ function LogList({log,detail=false,group=false,follow=false,filter='all'}:{log:G
       return <React.Fragment key={index}>
       {newStage&&(group||i>0)&&<h3 className="log-group">스테이지 {l.stage}-{l.step}</h3>}
       {newRound&&<div className="round-separator"><span>라운드 {l.round}</span></div>}
-      {victory?<VictoryCard v={victory} detail={detail}/>:a?<div className={'log-entry log-attack log-'+l.kind+' attack-'+a.side}><div className="attack-line"><b>{a.name}</b><strong>{a.damage===0?'빗나감':(l.kind==='critical'?'치명타 · ':'')+fmt(a.damage)+' 피해'}</strong></div>{a.damage>0&&<small className="hp-change">{a.target} HP {fmt(a.before)} → {fmt(a.after)}</small>}{detail&&<div className="log-detail"><small>공격 주사위 {a.roll}/20</small>{l.detail&&<small>{l.detail}</small>}</div>}</div>:<div className={'log-entry log-'+l.kind+' event-entry'}><div>{conciseMessage(l)}</div>{detail&&<small>{diceDetail(l)}</small>}</div>}
+      {victory?<VictoryCard v={victory} detail={detail} full={group}/>:a?<div className={'log-entry log-attack log-'+l.kind+' attack-'+a.side}><div className="attack-line"><b>{a.name}</b><strong>{a.damage===0?'빗나감':(l.kind==='critical'?'치명타 · ':'')+fmt(a.damage)+' 피해'}</strong></div>{a.damage>0&&<small className="hp-change">{a.target} HP {fmt(a.before)} → {fmt(a.after)}</small>}{detail&&<div className="log-detail"><small>공격 주사위 {a.roll}/20</small>{l.detail&&<small>{l.detail}</small>}</div>}</div>:<div className={'log-entry log-'+l.kind+' event-entry'}><div>{l.substage?.kind==='spring'?`회복샘 · HP +${fmt(l.substage.hpEnd-l.substage.hpStart)}`:conciseMessage(l)}</div>{l.substage&&<SubstageStats summary={l.substage} full={group}/>} {detail&&<small>{diceDetail(l)}</small>}</div>}
       </React.Fragment>;
     })}
   </div>{follow&&paused&&<button className="log-resume secondary" onClick={()=>{setPaused(false);if(box.current)box.current.scrollTop=0}}>↑ 최신 기록으로</button>}</>;
