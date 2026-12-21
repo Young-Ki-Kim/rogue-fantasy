@@ -92,7 +92,7 @@
   .route p{font-size:11px;line-height:1.25;margin:0;overflow-wrap:anywhere}
   .route hr{margin:3px 0;width:100%}
   .route-action{display:block;text-align:center;background:#353a39;border-radius:4px;width:100%;font-weight:650;font-size:12px;padding:6px 3px;margin-top:auto}
-  .choice-shell .run-logs{display:none}
+  .choice-shell .run-logs{display:block}
   .inventory-item{padding:8px 0}
   .filters{margin-bottom:7px}
   .compare{margin:6px 0;gap:4px}
@@ -111,4 +111,38 @@
  .duel .stats dt,.route .stats dt{font-size:9px}
  .town-equipment{padding:6px}
  .run-rewards{gap:3px}
+}
+
+/* Unified adventure journal */
+.run-logs .section-title{margin-bottom:5px}
+.run-logs .log-open{font-size:12px;padding:5px 9px;min-height:32px}
+.logs{scrollbar-width:thin;overscroll-behavior:contain;overflow-wrap:anywhere}
+.compact-logs{max-height:170px;min-height:70px;background:#151819;border-radius:6px;padding:0 7px}
+.log-entry{padding:5px 2px;border-bottom:1px solid #34393a;line-height:1.45;color:#c4ccc8}
+.log-entry small{display:block;color:#aeb7b5;font-size:12px;margin:3px 0 0 3px}
+.log-tag{font-weight:700;font-size:.88em;white-space:nowrap}
+.log-round{opacity:.82;font-variant-numeric:tabular-nums}
+.log-player{color:#9ed7ad}.log-enemy,.log-danger{color:#f59e93}.log-critical,.log-reward{color:#f0cd83}.log-miss{color:#a9b0b0}.log-heal{color:#96caff}.log-item{color:#d8b2ff}
+.log-resume{display:block;width:100%;margin-top:4px;padding:3px;font-size:11px}
+.log-overlay{z-index:10}
+.journal-dialog{display:flex;flex-direction:column;max-width:760px;max-height:min(90dvh,900px);width:100%;min-height:0;gap:8px}
+.journal-dialog .section-title,.journal-dialog p{margin:0}
+.journal-dialog select{max-width:100%}
+.journal-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}
+.journal-controls label{display:flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap}
+.journal-filters{display:flex;gap:4px;flex-wrap:wrap}
+.journal-filters button{font-size:12px;padding:7px 11px}
+.journal-filters .active{background:var(--gold);color:#181917;border-color:var(--gold)}
+.full-logs{flex:1;min-height:100px;max-height:65dvh;background:#151819;border-radius:6px;padding:5px 10px;font-size:13px}
+.log-group{position:sticky;top:0;background:#252b2a;color:#dfc58e;font-size:12px;padding:6px;margin:0;z-index:1}
+@media(max-width:600px){
+  .run-logs .section-title h2{margin:0;font-size:13px}
+  .run-logs .log-open{min-height:32px;font-size:11px;padding:4px 7px}
+  .compact-logs{max-height:126px;min-height:54px;font-size:12px}
+  .log-entry{padding:4px 2px}
+  .choice-shell .run-logs .compact-logs{max-height:100px}
+  .log-overlay{padding:0}
+  .journal-dialog{height:100dvh;max-height:100dvh;max-width:100%;border:0;border-radius:0;padding:12px 10px max(12px,env(safe-area-inset-bottom));}
+  .full-logs{max-height:none;font-size:13px}
+  .journal-filters button{min-height:36px;padding:5px 9px}
 }
