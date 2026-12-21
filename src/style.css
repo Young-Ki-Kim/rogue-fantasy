@@ -362,3 +362,5 @@
 @keyframes outcome-appear{from{opacity:.65;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:600px){.final-impact{padding:5px 4px}.battle-outcome{padding:7px;margin-top:6px}.battle-outcome>strong{font-size:20px}.battle-outcome>span{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.battle-outcome{animation:none}}
+
+.monster-trait{display:block;color:#c9c1a8;font-size:11px;line-height:1.25;font-weight:650;overflow-wrap:anywhere}

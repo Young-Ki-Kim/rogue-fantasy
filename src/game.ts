@@ -2,7 +2,8 @@ export type Slot='weapon'|'armor';
 export type Grade=0|1|2|3;
 export type Stats={atk:number;hit:number;def:number;dodge:number;hp:number};
 export type Item={id:string;slot:Slot;potential:number;a:number;b:number;used:number;locked:boolean};
-export type Monster={base:number;level:number;grade:Grade;name:string};
+export type MonsterTrait='공격형'|'명중형'|'방어형'|'회피형'|'체력형'|'균형형';
+export type Monster={base:number;level:number;grade:Grade;name:string;trait?:MonsterTrait};
 export type Route={kind:'monster';monster:Monster}|{kind:'chest'|'spring'};
 export type Rewards={gold:number;xp:number;items:Item[]};
 export type LogKind='event'|'player'|'enemy'|'critical'|'miss'|'heal'|'reward'|'item'|'danger';
@@ -19,6 +20,8 @@ export type Core={id:1;revision:number;level:number;xp:number;gold:number;weapon
 export type State={core:Core;items:Item[];stages:Stage[]};
 export const grades=['일반','엘리트','네임드','보스'];
 export const monsterNames=['슬라임','고블린','늑대','스켈레톤','오크','트롤','망령','가고일','와이번','미노타우로스','암흑 기사','리치','바실리스크','키메라','골렘','그리핀'];
+const monsterTraits:Record<string,MonsterTrait>={슬라임:'체력형',고블린:'균형형',늑대:'회피형',스켈레톤:'균형형',오크:'공격형',트롤:'체력형',망령:'회피형',가고일:'방어형',와이번:'공격형',미노타우로스:'공격형','암흑 기사':'방어형',리치:'명중형',바실리스크:'명중형',키메라:'균형형',골렘:'방어형',그리핀:'회피형'};
+export const monsterTrait=(m:Monster):MonsterTrait=>m.trait??'균형형';
 export const dice=(n:number)=>n>0?Math.floor(Math.random()*n)+1:0;
 export const need=(l:number)=>Math.max(10*l*l,3*l*(l+9));
 export const exp=(stage:number,level:number,first:boolean)=>level*(stage+9+(first?1:0));
@@ -31,7 +34,22 @@ export const stageRecord=(s:State,n:number)=>s.stages.find(x=>x.stage===n);
 export const first=(s:State,n:number,j:number)=>!((stageRecord(s,n)?.mask??0)&(1<<(j-1)));
 function mark(s:State,n:number,j:number,clear=false){let x=stageRecord(s,n);if(!x){x={stage:n,mask:0,cleared:false};s.stages.push(x)}x.mask|=1<<(j-1);x.cleared||=clear;}
 export function stats(s:State):Stats{const w=s.items.find(i=>i.id===s.core.weapon),a=s.items.find(i=>i.id===s.core.armor),l=s.core.level;return {atk:l+(w?.a??0),hit:l+(w?.b??0),def:a?.a??0,dodge:l+(a?.b??0),hp:(l+2)*3};}
-export function monsterStats(m:Monster):Stats{return {atk:m.level,hit:m.level,def:0,dodge:m.level,hp:(m.level+2)*3};}
+export function monsterStats(m:Monster):Stats{
+  const l=m.level,k=Math.max(1,Math.floor(l/5)),q=Math.min(k,3);
+  const p:Stats={atk:l,hit:l,def:0,dodge:l,hp:(l+2)*3};
+  // One point is equivalent to 3 HP. Transfer only available points above each floor.
+  const useHp=(amount:number)=>{const n=Math.min(amount,Math.floor((p.hp-3)/3));p.hp-=3*n;return n;};
+  const useAttack=(amount:number)=>{const n=Math.min(amount,p.atk-1);p.atk-=n;return n;};
+  const fromAttackOrHp=(amount:number)=>{const n=useAttack(amount);return n+useHp(amount-n);};
+  switch(monsterTrait(m)){
+    case '공격형':p.atk+=useHp(k);break;
+    case '명중형':p.hit+=useHp(q);break;
+    case '방어형':p.def+=fromAttackOrHp(k);break;
+    case '회피형':p.dodge+=fromAttackOrHp(q);break;
+    case '체력형':p.hp+=3*useAttack(k);break;
+  }
+  return p;
+}
 export function createMonster(n:number,j:number,side:'left'|'right'='left'):Monster{
   let grade:Grade;
   const fixed=n===1&&j===1;
@@ -41,7 +59,7 @@ export function createMonster(n:number,j:number,side:'left'|'right'='left'):Mons
   // Base level follows the offered path, independently of grade and species.
   const base=n+(j===10?1:j===1?0:side==='right'?1:0);
   const name=fixed?monsterNames[0]:monsterNames[dice(monsterNames.length)-1];
-  return {base,grade,level:base+Math.max(grade,Math.floor(base*grade/10)),name};
+  return {base,grade,level:base+Math.max(grade,Math.floor(base*grade/10)),name,trait:fixed?'균형형':monsterTraits[name]??'균형형'};
 }
 export function rollStats(l:number){const a=dice(l);return {a,b:dice(l-a)};}
 export function createItem(l:number):Item{return {id:crypto.randomUUID(),slot:dice(2)===1?'weapon':'armor',potential:l,...rollStats(l),used:0,locked:false};}
@@ -68,7 +86,7 @@ function battleSummary(r:Run,outcome:'victory'|'death'):SubstageSummary{
 function itemLog(r:Run,i:Item,source?:string,extra?:string,substage?:SubstageSummary){pushLog(r,'item',`${source?source+' · ':''}${itemName(i)} Lv.${itemLevel(i)}/${i.potential}`,(i.slot==='weapon'?`ATK ${i.a} · HIT ${i.b}`:`DEF ${i.a} · DODGE ${i.b}`)+(extra?' · '+extra:''),undefined,undefined,substage);}
 function routeName(route:Route){return route.kind==='monster'?`${grades[route.monster.grade]} Lv.${route.monster.level} ${route.monster.name}`:route.kind==='spring'?'회복샘':'보물상자';}
 function routes(stage:number,step:number):Route[]{if(step===10)return [{kind:'monster',monster:createMonster(stage,step)}];const roll=dice(100);return [{kind:'monster',monster:createMonster(stage,step)},roll<=10?{kind:'chest'}:roll<=20?{kind:'spring'}:{kind:'monster',monster:createMonster(stage,step,'right')}];}
-function beginBattle(r:Run,m:Monster){r.phase='fight';r.monster=m;r.enemyHp=monsterStats(m).hp;r.actor='player';r.round=1;r.choices=[];pushLog(r,m.grade===3?'danger':'event',`${grades[m.grade]} Lv.${m.level} ${m.name} 등장`,`적 HP ${r.enemyHp} · 모험가 HP ${r.hp} · 모험가 선공`);}
+function beginBattle(r:Run,m:Monster){r.phase='fight';r.monster=m;r.enemyHp=monsterStats(m).hp;r.actor='player';r.round=1;r.choices=[];pushLog(r,m.grade===3?'danger':'event',`${grades[m.grade]} Lv.${m.level} ${m.name} (${monsterTrait(m)}) 등장`,`적 HP ${r.enemyHp} · 모험가 HP ${r.hp} · 모험가 선공`);}
 export function start(s:State){if(s.core.run||s.core.candidate||s.core.result)return;const n=s.core.selected,m=createMonster(n,1);s.core.run={stage:n,step:1,hp:stats(s).hp,phase:'fight',monster:m,enemyHp:monsterStats(m).hp,actor:'player',round:1,choices:[],reward:reward(),log:[]};pushLog(s.core.run,'event',`스테이지 도전 시작`,`Lv.${s.core.level} 모험가 · HP ${s.core.run.hp}`);beginBattle(s.core.run,m);}
 export function attack(a:Stats,b:Stats,roll:number){if(roll===1||(roll!==20&&roll+a.hit-b.dodge<=8))return 0;return Math.max(1,a.atk*(roll===20?2:1)-b.def);}
 function advance(r:Run){r.phase='choice';r.choices=routes(r.stage,r.step+1);pushLog(r,'event',`다음 경로 선택`,r.choices.map(routeName).join(' / '));}
