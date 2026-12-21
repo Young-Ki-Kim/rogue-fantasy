@@ -13,7 +13,7 @@ function App(){const [s,setS]=useState<State|null>(null),ref=useRef<State|null>(
 useEffect(()=>{load().then(x=>{ref.current=x;setS(x)}).catch(e=>setError(String(e)))},[]);
 async function change(fn:(x:State)=>void){if(busy.current||!ref.current||error)return;busy.current=true;setSaving(true);const old=ref.current,next=structuredClone(old);try{fn(next);await save(old,next);ref.current=next;setS(next);}catch(e){setError(String(e));}finally{busy.current=false;setSaving(false);}}
 const c=s?.core,r=c?.run;
-useEffect(()=>{if(!r||r.phase!=='fight'||saving||error)return;const t=window.setTimeout(()=>void change(G.turn),600/(c?.speed??1));return ()=>clearTimeout(t)},[s,saving,error]);
+useEffect(()=>{if(!r||r.phase!=='fight'||saving||error)return;const t=window.setTimeout(()=>void change(G.turn),1500/(c?.speed??1));return ()=>clearTimeout(t)},[s,saving,error]);
 if(!s||!c)return <main className="shell"><h1>로그 판타지</h1><p>{error||'저장된 모험을 불러오는 중…'}</p></main>;
 const p=G.stats(s),can=(!r&&!c.candidate&&!c.result&&!saving&&!error),items=s.items;
 const candidate=c.candidate,ci=candidate?items.find(i=>i.id===candidate.itemId):null;
