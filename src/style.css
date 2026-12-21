@@ -146,3 +146,50 @@
   .full-logs{max-height:none;font-size:13px}
   .journal-filters button{min-height:36px;padding:5px 9px}
 }
+
+/* Reverse chronological, round-separated battle journal. */
+.logs{overflow-anchor:none}
+.log-entry{border-bottom:0}
+.log-attack{width:fit-content;max-width:96%;min-width:0;margin:2px 0;padding:6px 9px;border-radius:7px;background:#23332c;border-left:2px solid #739d80}
+.log-attack.attack-enemy{margin-left:auto;text-align:right;background:#392b2c;border-left:0;border-right:2px solid #b66e68}
+.attack-line{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px;font-size:13px}
+.attack-enemy .attack-line{justify-content:flex-end}
+.attack-line b{font-size:12px;font-weight:650}
+.attack-line strong{font-weight:800}
+.die-roll{font-size:11px;color:#b5bdb9;white-space:nowrap;font-variant-numeric:tabular-nums}
+.log-attack small{margin:2px 0 0;font-variant-numeric:tabular-nums}
+.log-attack .hp-change{font-size:11px;color:#c1c6c2}
+.log-critical{color:#f0cd83}
+.log-miss{color:#aeb7b5}
+.event-entry{text-align:center;font-size:12px;padding:5px 3px}
+.round-separator{display:flex;gap:8px;align-items:center;color:#a4aaa7;font-size:10px;font-weight:650;margin:7px 0 3px;text-align:center}
+.round-separator:before,.round-separator:after{content:'';flex:1;border-top:1px solid #3b4341}
+.log-group{text-align:center;position:static}
+.compact-logs{max-height:200px;min-height:68px;padding:3px 6px}
+.full-logs .log-attack{max-width:88%}
+/* Original 5 × 4 pixel-art sprite atlas. */
+.sprite-frame{display:inline-flex;align-items:center;justify-content:center;width:58px;height:58px;flex:0 0 auto;border:1px solid #575b55;border-radius:8px;background:radial-gradient(ellipse at 50% 70%,#43483e,#171c1d 72%);overflow:hidden}
+.sprite-frame.g0{border-color:#9da4a1}.sprite-frame.g1{border-color:#80b5ff}.sprite-frame.g2{border-color:#c5a0fa}.sprite-frame.g3{border-color:#f18c82}
+.sprite-art{display:block;width:100%;height:100%;background-image:url('./assets/adventure-sprites.png');background-size:500% 400%;background-repeat:no-repeat;image-rendering:pixelated}
+.fighter-title,.route-identity,.town-identity{display:flex;gap:8px;align-items:center;min-width:0}
+.fighter-title>div,.route-identity>div{min-width:0}
+.fighter-title h3,.route-identity h3,.town-identity h2{margin:0;overflow-wrap:anywhere}
+.fighter-title .kicker,.route-identity .kicker{margin:0}
+.route-identity{margin:0 0 6px;width:100%}
+.route-identity .sprite-frame{width:52px;height:52px}
+.town-identity .sprite-frame{width:44px;height:44px}
+@media(max-width:600px){
+  .fighter-title{gap:5px;flex-wrap:nowrap}
+  .fighter-title .sprite-frame{width:40px;height:40px}
+  .route-identity{gap:5px;margin:0 0 2px}
+  .route-identity .sprite-frame{width:40px;height:40px}
+  .town-identity{gap:5px}
+  .town-identity .sprite-frame{width:34px;height:34px}
+  .choice-shell .player-card .fighter-title .sprite-frame{width:27px;height:27px}
+  .compact-logs{max-height:150px;min-height:55px}
+  .choice-shell .run-logs .compact-logs{max-height:125px}
+  .log-attack{padding:4px 6px}
+  .full-logs .log-attack{max-width:94%}
+  .attack-line{gap:4px;font-size:12px}
+  .round-separator{margin:4px 0 2px}
+}
