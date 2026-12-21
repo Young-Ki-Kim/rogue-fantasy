@@ -19,6 +19,8 @@ export type Stage={stage:number;mask:number;cleared:boolean};
 export type Core={id:1;revision:number;level:number;xp:number;gold:number;weapon:string|null;armor:string|null;unlocked:number;selected:number;speed:1|2|4;run:Run|null;candidate:{itemId:string;a:number;b:number}|null;result:Result|null;history?:Result[]};
 export type State={core:Core;items:Item[];stages:Stage[]};
 export const grades=['일반','엘리트','네임드','보스'];
+export const equipmentDropChance=(grade:Grade)=>20+10*grade;
+export const equipmentDropThreshold=(grade:Grade)=>20-equipmentDropChance(grade)/5;
 export const monsterNames=['슬라임','고블린','늑대','스켈레톤','오크','트롤','망령','가고일','와이번','미노타우로스','암흑 기사','리치','바실리스크','키메라','골렘','그리핀'];
 const monsterTraits:Record<string,MonsterTrait>={슬라임:'체력형',고블린:'균형형',늑대:'회피형',스켈레톤:'균형형',오크:'공격형',트롤:'체력형',망령:'회피형',가고일:'방어형',와이번:'공격형',미노타우로스:'공격형','암흑 기사':'방어형',리치:'명중형',바실리스크:'명중형',키메라:'균형형',골렘:'방어형',그리핀:'회피형'};
 export const monsterTrait=(m:Monster):MonsterTrait=>m.trait??'균형형';
@@ -110,12 +112,12 @@ function settleBattle(s:State,r:Run){
   if(r.hp===0){
     pushLog(r,'danger','모험가 사망','추가 패널티 없음 · 누적 보상 유지',undefined,undefined,battleSummary(r,'death'));
   }else if(r.enemyHp===0){
-    const e=r.monster,bonus=first(s,r.stage,r.step),xp=exp(r.stage,e.level,bonus),g1=dice(e.level),g2=dice(e.level),gold=g1+g2,drop=dice(20),threshold=19-e.grade;
+    const e=r.monster,bonus=first(s,r.stage,r.step),xp=exp(r.stage,e.level,bonus),g1=dice(e.level),g2=dice(e.level),gold=g1+g2,drop=dice(20),threshold=equipmentDropThreshold(e.grade);
     r.reward.gold+=gold;r.reward.xp+=xp;
     pushLog(r,'event',`${e.grade===3?'보스 처치':'전투 승리'} · ${e.name}`,`모험가 HP ${r.hp}/${stats(s).hp}`,undefined,undefined,battleSummary(r,'victory'));
     pushLog(r,'reward',`+${gold} G · +${xp} XP${bonus?' (첫 공략 +10%)':''}`,`골드 2d${e.level}: ${g1} + ${g2} · XP ${e.level} × (${r.stage}+9+${bonus?1:0})`);
-    if(drop>threshold){const i=createItem(e.level);r.reward.items.push(i);itemLog(r,i,`드랍 d20 ${drop}`,`기준 > ${threshold} · 확률 ${(e.grade+1)*5}%`);}
-    else pushLog(r,'reward',`장비 없음 · d20 ${drop}`,`필요 d20 > ${threshold} · 확률 ${(e.grade+1)*5}%`);
+    if(drop>threshold){const i=createItem(e.level);r.reward.items.push(i);itemLog(r,i,`드랍 d20 ${drop}`,`기준 > ${threshold} · 확률 ${equipmentDropChance(e.grade)}%`);}
+    else pushLog(r,'reward',`장비 없음 · d20 ${drop}`,`필요 d20 > ${threshold} · 확률 ${equipmentDropChance(e.grade)}%`);
     mark(s,r.stage,r.step,r.step===10);
   }else return;
   r.phase='outcome';

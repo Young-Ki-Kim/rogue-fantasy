@@ -27,3 +27,10 @@ test('monster traits preserve the stat budget, floors and hit/dodge caps',()=>{
   assert.deepEqual(g.monsterStats({...m,base:1,level:1,trait:'방어형'}),{atk:1,hit:1,def:1,dodge:1,hp:6});
   assert.deepEqual(g.monsterStats(g.createMonster(1,1)),{atk:1,hit:1,def:0,dodge:1,hp:9});
 });
+
+test('equipment drop probabilities and d20 thresholds by grade',()=>{
+  const grades:g.Grade[]=[0,1,2,3];
+  assert.deepEqual(grades.map(g.equipmentDropChance),[20,30,40,50]);
+  assert.deepEqual(grades.map(g.equipmentDropThreshold),[16,14,12,10]);
+  for(const grade of grades){const rolls=Array.from({length:20},(_,i)=>i+1);assert.equal(rolls.filter(roll=>roll>g.equipmentDropThreshold(grade)).length*5,g.equipmentDropChance(grade));}
+});
