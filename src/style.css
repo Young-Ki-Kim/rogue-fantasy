@@ -193,3 +193,37 @@
   .attack-line{gap:4px;font-size:12px}
   .round-separator{margin:4px 0 2px}
 }
+
+/* Readability: prominent outcomes, supporting details only on demand. */
+.victory-log{padding:8px 10px;margin:4px 0 7px;border:1px solid #6b5839;border-radius:7px;background:#2d2a21;line-height:1.35;color:#e7e5dd}
+.victory-title{display:flex;gap:6px;align-items:center;font-size:14px}
+.victory-mark{color:#a5d7ad;font-weight:800}
+.victory-status{margin-left:auto;font-size:11px;color:#a5d7ad;font-weight:700}
+.victory-rewards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;border-top:1px solid #494332;border-bottom:1px solid #494332;margin:6px 0;padding:6px 0}
+.victory-rewards span{min-width:0;display:flex;flex-direction:column;gap:2px}
+.victory-rewards small{color:#bcb9ac;font-size:11px;line-height:1.2}
+.victory-rewards em{font-weight:500;font-size:10px;font-style:normal;color:#e3c589}
+.victory-rewards strong{font-size:16px;color:#f4d48d;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.victory-drop{font-size:12px;font-weight:600}
+.log-detail{border-top:1px solid #ffffff20;padding-top:4px;margin-top:5px;font-weight:400}
+.log-detail small{display:block;line-height:1.45;font-size:12px;color:#c4cbc8;margin:2px 0}
+.attack-line{gap:8px}
+.attack-line b{color:#dbe4df}
+.attack-line strong{font-size:13px}
+.attack-line .hp-change{white-space:nowrap}
+.event-entry{color:#c8cfcb;padding:6px 4px}
+.event-entry.log-heal{color:#96caff}.event-entry.log-reward{color:#f0cd83}.event-entry.log-item{color:#d8b2ff}.event-entry.log-danger{color:#f59e93}
+.route-rewards{display:grid;gap:4px;width:100%;font-size:12px}
+.route-rewards span{display:flex;justify-content:space-between;gap:3px;color:#b8c1bd;align-items:baseline}
+.route-rewards b{color:#f1d295;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+@media(max-width:600px){
+ .victory-log{padding:6px 8px;margin:3px 0 5px}
+ .victory-title{font-size:13px}
+ .victory-rewards{padding:4px 0;margin:4px 0}
+ .victory-rewards strong{font-size:14px}
+ .victory-rewards small{font-size:10px}
+ .victory-drop{font-size:11px}
+ .route-rewards{font-size:11px;gap:2px}
+ .route-rewards span{gap:4px}
+ .choice-shell .run-logs .compact-logs{max-height:145px}
+}
