@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as g from './game.ts';
 test('experience curves and level 1 floor',()=>{assert.equal(g.need(1),30);assert.equal(g.need(2),66);assert.equal(g.need(3),108);assert.equal(g.need(4),160);assert.equal(g.exp(10,10,true),200);assert.equal(g.exp(10,10,false),190)});
-test('first fight and boss bounds',()=>{for(let i=0;i<100;i++){assert.deepEqual(g.createMonster(1,1),{base:1,level:1,grade:0,name:'슬라임',trait:'균형형'});assert.deepEqual([1,2,3,4,5,10,20].map(g.stageMonsterLevel),[1,6,11,16,21,46,96]);assert.equal(g.createMonster(10,1).base,46);assert.equal(g.createMonster(10,1,'right').base,46);for(let step=2;step<=9;step++){assert.equal(g.createMonster(10,step,'left').base,46);assert.equal(g.createMonster(10,step,'right').base,47);assert.ok(g.monsterNames.includes(g.createMonster(10,step).name))}assert.equal(g.createMonster(10,10).grade,3);assert.equal(g.createMonster(10,10).base,47);assert.equal(g.createMonster(10,10).level,50)}});
+test('first fight and boss bounds',()=>{for(let i=0;i<100;i++){assert.deepEqual(g.createMonster(1,1),{base:1,level:1,grade:0,name:'슬라임',trait:'균형형'});assert.deepEqual([1,2,3,4,5,10,20].map(g.stageMonsterLevel),[1,6,11,16,23,102,1480]);assert.equal(g.createMonster(10,1).base,102);assert.equal(g.createMonster(10,1,'right').base,102);for(let step=2;step<=9;step++){assert.equal(g.createMonster(10,step,'left').base,102);assert.equal(g.createMonster(10,step,'right').base,103);assert.ok(g.monsterNames.includes(g.createMonster(10,step).name))}assert.equal(g.createMonster(10,10).grade,3);assert.equal(g.createMonster(10,10).base,103);assert.equal(g.createMonster(10,10).level,133)}});
 test('natural die and damage rules',()=>{const p={atk:5,hit:1,def:3,dodge:1,hp:10};assert.equal(g.attack(p,p,1),0);assert.equal(g.attack(p,p,8),0);assert.equal(g.attack(p,p,9),2);assert.equal(g.attack(p,p,20),7);assert.equal(g.attack({...p,atk:1},p,9),1)});
 test('reroll rejection spends one attempt and gold, cap 10',()=>{const s=g.fresh();const i=g.createItem(20);s.items.push(i);s.core.gold=2000;const old=[i.a,i.b];for(let j=1;j<=10;j++){g.reroll(s,i.id);assert.equal(i.used,j);assert.ok(s.core.candidate);g.resolveRoll(s,false);assert.deepEqual([i.a,i.b],old)}assert.equal(s.core.gold,900);g.reroll(s,i.id);assert.equal(s.core.candidate,null)});
 test('reward settlement only once and first flag',()=>{const s=g.fresh();g.start(s);const r=s.core.run!;r.reward.xp=35;r.reward.gold=10;g.finish(s,'death');assert.equal(s.core.level,2);assert.equal(s.core.xp,5);assert.equal(s.core.gold,10);g.finish(s,'death');assert.equal(s.core.gold,10);assert.equal(g.first(s,1,1),true)});
@@ -35,11 +35,12 @@ test('equipment drop probabilities and d20 thresholds by grade',()=>{
   for(const grade of grades){const rolls=Array.from({length:20},(_,i)=>i+1);assert.equal(rolls.filter(roll=>roll>g.equipmentDropThreshold(grade)).length*5,g.equipmentDropChance(grade));}
 });
 
-test('new runs use B difficulty while legacy runs keep their base and grade rules',()=>{
+test('new runs use previous boss plus one while legacy runs keep their base and grade rules',()=>{
   const s=g.fresh();s.core.selected=10;s.core.unlocked=10;g.start(s);const r=s.core.run!;
-  assert.equal(r.stageBase,46);assert.equal(r.fixedGrades,true);assert.equal(r.monster.base,46);
+  assert.equal(r.stageBase,102);assert.equal(r.fixedGrades,false);assert.equal(r.monster.base,102);
   const boss=()=>{r.step=9;r.phase='outcome';g.turn(s);const route=r.choices[0];assert.equal(route.kind,'monster');if(route.kind!=='monster')throw Error('expected boss');return route.monster;};
-  assert.equal(boss().level,50);
+  assert.equal(boss().level,133);
+  r.stageBase=46;r.fixedGrades=true;assert.equal(boss().level,50);
   r.stageBase=37;delete r.fixedGrades;assert.equal(boss().level,49);
   delete r.stageBase;assert.equal(boss().level,14);
 });

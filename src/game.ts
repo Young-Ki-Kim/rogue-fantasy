@@ -52,8 +52,14 @@ export function monsterStats(m:Monster):Stats{
   }
   return p;
 }
-export const stageMonsterLevel=(stage:number)=>5*stage-4;
-export function createMonster(n:number,j:number,side:'left'|'right'='left',stageBase=stageMonsterLevel(n),fixedGrades=true):Monster{
+export const monsterLevel=(base:number,grade:Grade,fixedGrades=false)=>base+(fixedGrades?grade:Math.max(grade,Math.floor(base*grade/10)));
+export function stageMonsterLevel(stage:number){
+  let base=1;
+  // Next stage starts exactly one level above the previous stage's boss.
+  for(let n=1;n<stage&&Number.isFinite(base);n++)base=monsterLevel(base+1,3)+1;
+  return base;
+}
+export function createMonster(n:number,j:number,side:'left'|'right'='left',stageBase=stageMonsterLevel(n),fixedGrades=false):Monster{
   let grade:Grade;
   const fixed=n===1&&j===1;
   if(fixed)grade=0;
@@ -62,7 +68,7 @@ export function createMonster(n:number,j:number,side:'left'|'right'='left',stage
   // Base level follows the offered path, independently of grade and species.
   const base=stageBase+(j===10?1:j===1?0:side==='right'?1:0);
   const name=fixed?monsterNames[0]:monsterNames[dice(monsterNames.length)-1];
-  return {base,grade,level:base+(fixedGrades?grade:Math.max(grade,Math.floor(base*grade/10))),name,trait:fixed?'균형형':monsterTraits[name]??'균형형'};
+  return {base,grade,level:monsterLevel(base,grade,fixedGrades),name,trait:fixed?'균형형':monsterTraits[name]??'균형형'};
 }
 export function rollStats(l:number){const a=dice(l);return {a,b:dice(l-a)};}
 export function createItem(l:number):Item{return {id:crypto.randomUUID(),slot:dice(2)===1?'weapon':'armor',potential:l,...rollStats(l),used:0,locked:false};}
@@ -90,7 +96,7 @@ function itemLog(r:Run,i:Item,source?:string,extra?:string,substage?:SubstageSum
 function routeName(route:Route){return route.kind==='monster'?`${grades[route.monster.grade]} Lv.${route.monster.level} ${route.monster.name}`:route.kind==='spring'?'회복샘':'보물상자';}
 function routes(stage:number,step:number,stageBase:number,fixedGrades:boolean):Route[]{if(step===10)return [{kind:'monster',monster:createMonster(stage,step,'left',stageBase,fixedGrades)}];const roll=dice(100);return [{kind:'monster',monster:createMonster(stage,step,'left',stageBase,fixedGrades)},roll<=10?{kind:'chest'}:roll<=20?{kind:'spring'}:{kind:'monster',monster:createMonster(stage,step,'right',stageBase,fixedGrades)}];}
 function beginBattle(r:Run,m:Monster){r.phase='fight';r.monster=m;r.enemyHp=monsterStats(m).hp;r.actor='player';r.round=1;r.choices=[];pushLog(r,m.grade===3?'danger':'event',`${grades[m.grade]} Lv.${m.level} ${m.name} (${monsterTrait(m)}) 등장`,`적 HP ${r.enemyHp} · 모험가 HP ${r.hp} · 모험가 선공`);}
-export function start(s:State){if(s.core.run||s.core.candidate||s.core.result)return;const n=s.core.selected,stageBase=stageMonsterLevel(n),m=createMonster(n,1,'left',stageBase);s.core.run={stage:n,stageBase,fixedGrades:true,step:1,hp:stats(s).hp,phase:'fight',monster:m,enemyHp:monsterStats(m).hp,actor:'player',round:1,choices:[],reward:reward(),log:[]};pushLog(s.core.run,'event',`스테이지 도전 시작`,`Lv.${s.core.level} 모험가 · HP ${s.core.run.hp}`);beginBattle(s.core.run,m);}
+export function start(s:State){if(s.core.run||s.core.candidate||s.core.result)return;const n=s.core.selected,stageBase=stageMonsterLevel(n),m=createMonster(n,1,'left',stageBase);s.core.run={stage:n,stageBase,fixedGrades:false,step:1,hp:stats(s).hp,phase:'fight',monster:m,enemyHp:monsterStats(m).hp,actor:'player',round:1,choices:[],reward:reward(),log:[]};pushLog(s.core.run,'event',`스테이지 도전 시작`,`Lv.${s.core.level} 모험가 · HP ${s.core.run.hp}`);beginBattle(s.core.run,m);}
 export function attack(a:Stats,b:Stats,roll:number){if(roll===1||(roll!==20&&roll+a.hit-b.dodge<=8))return 0;return Math.max(1,a.atk*(roll===20?2:1)-b.def);}
 function advance(r:Run){r.phase='choice';r.choices=routes(r.stage,r.step+1,r.stageBase??r.stage,r.fixedGrades===true);pushLog(r,'event',`다음 경로 선택`,r.choices.map(routeName).join(' / '));}
 export function finish(s:State,reason:Result['reason']){
