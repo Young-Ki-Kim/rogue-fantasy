@@ -174,6 +174,11 @@ export function turn(s:State){
     r.hp=after;if(r.hp===0){r.phase='impact';return;}r.actor='player';r.round++;
   }
 }
+export function chestLevel(r:Run,step:number){
+  const base=r.stageBase??r.stage;
+  const grade:Grade=step<=3?0:step<=6?1:2;
+  return r.sevenTiers===true?base+(2*grade+1)*stageLevelGap(base):monsterLevel(base+1,grade,r.fixedGrades===true);
+}
 export function choose(s:State,index:number){
   const r=s.core.run;if(!r||r.phase!=='choice')return;const route=r.choices[index];if(!route)return;
   r.step++;
@@ -182,8 +187,10 @@ export function choose(s:State,index:number){
     const before=r.hp,max=stats(s).hp,amount=Math.max(1,Math.floor(max/2));r.hp=Math.min(max,before+amount);
     pushLog(r,'heal',`회복샘 · HP +${r.hp-before} (${before} → ${r.hp}/${max})`,`최대 HP의 50% · 회복 가능량 ${amount} · 첫 공략 XP 유지`,undefined,undefined,{kind:'spring',hpStart:before,hpEnd:r.hp,gold:0,items:0});
   }else{
-    if(dice(2)===1){const rolls=Array.from({length:4},()=>dice(r.stage)),g=rolls.reduce((a,b)=>a+b,0);r.reward.gold+=g;pushLog(r,'reward',`보물상자 · +${g} G`,`4d${r.stage}: ${rolls.join(' + ')} · 첫 공략 XP 유지`,undefined,undefined,{kind:'chest',hpStart:r.hp,hpEnd:r.hp,gold:g,items:0});}
-    else{const i=createItem(r.stage);r.reward.items.push(i);itemLog(r,i,'보물상자','첫 공략 XP 유지',{kind:'chest',hpStart:r.hp,hpEnd:r.hp,gold:0,items:1});}
+    const level=chestLevel(r,r.step),rolls=Array.from({length:4},()=>dice(level)),gold=rolls.reduce((a,b)=>a+b,0),i=createItem(level);
+    r.reward.gold+=gold;r.reward.items.push(i);
+    pushLog(r,'reward',`보물상자 · +${gold} G`,`4d${level}: ${rolls.join(' + ')} · 첫 공략 XP 유지`,undefined,undefined,{kind:'chest',hpStart:r.hp,hpEnd:r.hp,gold,items:1});
+    itemLog(r,i,'보물상자','장비 확정 획득 · 첫 공략 XP 유지');
   }
   advance(r);
 }
