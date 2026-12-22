@@ -3,7 +3,7 @@ export type Grade=0|1|2|3;
 export type Stats={atk:number;hit:number;def:number;dodge:number;hp:number};
 export type Item={id:string;slot:Slot;potential:number;a:number;b:number;used:number;locked:boolean};
 export type MonsterTrait='공격형'|'명중형'|'방어형'|'회피형'|'체력형'|'균형형';
-export type Monster={base:number;level:number;grade:Grade;name:string;trait?:MonsterTrait};
+export type Monster={base:number;level:number;grade:Grade;name:string;trait?:MonsterTrait;tier?:number};
 export type Route={kind:'monster';monster:Monster}|{kind:'chest'|'spring'};
 export type Rewards={gold:number;xp:number;items:Item[]};
 export type LogKind='event'|'player'|'enemy'|'critical'|'miss'|'heal'|'reward'|'item'|'danger';
@@ -13,7 +13,7 @@ export type SubstageSummary={kind:'battle';outcome:'victory'|'death';monster:str
 export type LogEntry={stage:number;step:number;round?:number;kind:LogKind;message:string;detail?:string;attack?:AttackLog;substage?:SubstageSummary};
 // Strings are retained for compatibility with saves made before structured logging.
 export type AdventureLog=LogEntry|string;
-export type Run={stage:number;stageBase?:number;fixedGrades?:boolean;step:number;hp:number;phase:'fight'|'impact'|'outcome'|'choice';monster:Monster;enemyHp:number;actor:'player'|'enemy';round:number;choices:Route[];reward:Rewards;log:AdventureLog[]};
+export type Run={stage:number;stageBase?:number;fixedGrades?:boolean;sevenTiers?:boolean;step:number;hp:number;phase:'fight'|'impact'|'outcome'|'choice';monster:Monster;enemyHp:number;actor:'player'|'enemy';round:number;choices:Route[];reward:Rewards;log:AdventureLog[]};
 export type Result={reason:'death'|'return'|'clear';stage:number;step:number;reward:Rewards;from:number;to:number;log?:AdventureLog[]};
 export type Stage={stage:number;mask:number;cleared:boolean};
 export type Core={id:1;revision:number;level:number;xp:number;gold:number;weapon:string|null;armor:string|null;unlocked:number;selected:number;speed:1|2|4;run:Run|null;candidate:{itemId:string;a:number;b:number}|null;result:Result|null;history?:Result[]};
@@ -26,7 +26,28 @@ const monsterTraits:Record<string,MonsterTrait>={슬라임:'체력형',고블린
 export const monsterTrait=(m:Monster):MonsterTrait=>m.trait??'균형형';
 export const dice=(n:number)=>n>0?Math.floor(Math.random()*n)+1:0;
 export const need=(l:number)=>Math.max(10*l*l,3*l*(l+9));
-export const exp=(stage:number,level:number,first:boolean)=>level*(stage+9+(first?1:0));
+// Sum the existing level-up costs from 'from' (inclusive) to 'to' (exclusive).
+export function experienceToLevel(from:number,to:number){
+  const count=Math.max(0,to-from);
+  if(!count)return 0;
+  let total=10*count*(from*from+from*(count-1)+(count-1)*(2*count-1)/6);
+  for(let l=Math.max(1,from);l<Math.min(to,4);l++)total+=need(l)-10*l*l;
+  return Math.round(total);
+}
+export function baseExperience(stage:number,level:number,sevenTiers=true){
+  const floor=level*(stage+9);
+  if(!sevenTiers)return floor;
+  const m=stageMonsterLevel(stage),d=stageLevelGap(m);
+  const required=experienceToLevel(m,m+7*d);
+  // Normalize the cubic weights to avoid large intermediate products.
+  const weight=(l:number)=>(l/m)**3;
+  const lowerWeight=3*(weight(m)+weight(m+2*d)+weight(m+4*d))+weight(m+6*d);
+  return Math.max(floor,Math.floor(required/2.25*(weight(level)/lowerWeight)));
+}
+export function exp(stage:number,level:number,first:boolean,sevenTiers=true){
+  const base=baseExperience(stage,level,sevenTiers);
+  return base+(first?(sevenTiers?Math.floor(base/10):level):0);
+}
 export const itemLevel=(i:{a:number;b:number})=>i.a+i.b;
 export const itemName=(i:Item)=>i.slot==='weapon'?'모험가의 검':'모험가의 갑옷';
 export const cost=(i:Item)=>i.potential*(i.used+1);
@@ -53,22 +74,28 @@ export function monsterStats(m:Monster):Stats{
   return p;
 }
 export const monsterLevel=(base:number,grade:Grade,fixedGrades=false)=>base+(fixedGrades?grade:Math.max(grade,Math.floor(base*grade/10)));
+export const stageLevelGap=(base:number)=>Math.max(1,Math.ceil(base/20));
 export function stageMonsterLevel(stage:number){
   let base=1;
-  // Next stage starts exactly one level above the previous stage's boss.
-  for(let n=1;n<stage&&Number.isFinite(base);n++)base=monsterLevel(base+1,3)+1;
+  for(let n=1;n<stage&&Number.isFinite(base);n++)base+=7*stageLevelGap(base);
   return base;
 }
-export function createMonster(n:number,j:number,side:'left'|'right'='left',stageBase=stageMonsterLevel(n),fixedGrades=false):Monster{
+export const monsterTierLabel=(m:Monster)=>m.tier===undefined?grades[m.grade]:m.tier===6?'보스':`${m.tier%2?'상위':'하위'} ${grades[m.grade]}`;
+export function createMonster(n:number,j:number,side:'left'|'right'='left',stageBase=stageMonsterLevel(n),fixedGrades=false,sevenTiers=true):Monster{
   let grade:Grade;
   const fixed=n===1&&j===1;
   if(fixed)grade=0;
   else if(j===10)grade=3;
+  else if(sevenTiers)grade=j<=3?0:j<=6?1:2;
   else{const roll=dice(100),[a,b]=j<=3?[85,98]:j<=6?[75,95]:[60,90];grade=roll<=a?0:roll<=b?1:2;}
-  // Base level follows the offered path, independently of grade and species.
-  const base=stageBase+(j===10?1:j===1?0:side==='right'?1:0);
   const name=fixed?monsterNames[0]:monsterNames[dice(monsterNames.length)-1];
-  return {base,grade,level:monsterLevel(base,grade,fixedGrades),name,trait:fixed?'균형형':monsterTraits[name]??'균형형'};
+  const trait=fixed?'균형형':monsterTraits[name]??'균형형';
+  if(sevenTiers){
+    const tier=grade===3?6:2*grade+(j!==1&&side==='right'?1:0);
+    return {base:stageBase,grade,level:stageBase+tier*stageLevelGap(stageBase),name,trait,tier};
+  }
+  const base=stageBase+(j===10?1:j===1?0:side==='right'?1:0);
+  return {base,grade,level:monsterLevel(base,grade,fixedGrades),name,trait};
 }
 export function rollStats(l:number){const a=dice(l);return {a,b:dice(l-a)};}
 export function createItem(l:number):Item{return {id:crypto.randomUUID(),slot:dice(2)===1?'weapon':'armor',potential:l,...rollStats(l),used:0,locked:false};}
@@ -93,12 +120,12 @@ function battleSummary(r:Run,outcome:'victory'|'death'):SubstageSummary{
   return {kind:'battle',outcome,monster:r.monster.name,rounds:r.round,complete:player.length===r.round&&enemy.length===r.round-(outcome==='victory'?1:0),player:side(player,enemy,r.hp),enemy:side(enemy,player,r.enemyHp)};
 }
 function itemLog(r:Run,i:Item,source?:string,extra?:string,substage?:SubstageSummary){pushLog(r,'item',`${source?source+' · ':''}${itemName(i)} Lv.${itemLevel(i)}/${i.potential}`,(i.slot==='weapon'?`ATK ${i.a} · HIT ${i.b}`:`DEF ${i.a} · DODGE ${i.b}`)+(extra?' · '+extra:''),undefined,undefined,substage);}
-function routeName(route:Route){return route.kind==='monster'?`${grades[route.monster.grade]} Lv.${route.monster.level} ${route.monster.name}`:route.kind==='spring'?'회복샘':'보물상자';}
-function routes(stage:number,step:number,stageBase:number,fixedGrades:boolean):Route[]{if(step===10)return [{kind:'monster',monster:createMonster(stage,step,'left',stageBase,fixedGrades)}];const roll=dice(100);return [{kind:'monster',monster:createMonster(stage,step,'left',stageBase,fixedGrades)},roll<=10?{kind:'chest'}:roll<=20?{kind:'spring'}:{kind:'monster',monster:createMonster(stage,step,'right',stageBase,fixedGrades)}];}
-function beginBattle(r:Run,m:Monster){r.phase='fight';r.monster=m;r.enemyHp=monsterStats(m).hp;r.actor='player';r.round=1;r.choices=[];pushLog(r,m.grade===3?'danger':'event',`${grades[m.grade]} Lv.${m.level} ${m.name} (${monsterTrait(m)}) 등장`,`적 HP ${r.enemyHp} · 모험가 HP ${r.hp} · 모험가 선공`);}
-export function start(s:State){if(s.core.run||s.core.candidate||s.core.result)return;const n=s.core.selected,stageBase=stageMonsterLevel(n),m=createMonster(n,1,'left',stageBase);s.core.run={stage:n,stageBase,fixedGrades:false,step:1,hp:stats(s).hp,phase:'fight',monster:m,enemyHp:monsterStats(m).hp,actor:'player',round:1,choices:[],reward:reward(),log:[]};pushLog(s.core.run,'event',`스테이지 도전 시작`,`Lv.${s.core.level} 모험가 · HP ${s.core.run.hp}`);beginBattle(s.core.run,m);}
+function routeName(route:Route){return route.kind==='monster'?`${monsterTierLabel(route.monster)} Lv.${route.monster.level} ${route.monster.name}`:route.kind==='spring'?'회복샘':'보물상자';}
+function routes(stage:number,step:number,stageBase:number,fixedGrades:boolean,sevenTiers:boolean):Route[]{if(step===10)return [{kind:'monster',monster:createMonster(stage,step,'left',stageBase,fixedGrades,sevenTiers)}];const roll=dice(100);return [{kind:'monster',monster:createMonster(stage,step,'left',stageBase,fixedGrades,sevenTiers)},roll<=10?{kind:'chest'}:roll<=20?{kind:'spring'}:{kind:'monster',monster:createMonster(stage,step,'right',stageBase,fixedGrades,sevenTiers)}];}
+function beginBattle(r:Run,m:Monster){r.phase='fight';r.monster=m;r.enemyHp=monsterStats(m).hp;r.actor='player';r.round=1;r.choices=[];pushLog(r,m.grade===3?'danger':'event',`${monsterTierLabel(m)} Lv.${m.level} ${m.name} (${monsterTrait(m)}) 등장`,`적 HP ${r.enemyHp} · 모험가 HP ${r.hp} · 모험가 선공`);}
+export function start(s:State){if(s.core.run||s.core.candidate||s.core.result)return;const n=s.core.selected,stageBase=stageMonsterLevel(n),m=createMonster(n,1,'left',stageBase);s.core.run={stage:n,stageBase,fixedGrades:false,sevenTiers:true,step:1,hp:stats(s).hp,phase:'fight',monster:m,enemyHp:monsterStats(m).hp,actor:'player',round:1,choices:[],reward:reward(),log:[]};pushLog(s.core.run,'event',`스테이지 도전 시작`,`Lv.${s.core.level} 모험가 · HP ${s.core.run.hp}`);beginBattle(s.core.run,m);}
 export function attack(a:Stats,b:Stats,roll:number){if(roll===1||(roll!==20&&roll+a.hit-b.dodge<=8))return 0;return Math.max(1,a.atk*(roll===20?2:1)-b.def);}
-function advance(r:Run){r.phase='choice';r.choices=routes(r.stage,r.step+1,r.stageBase??r.stage,r.fixedGrades===true);pushLog(r,'event',`다음 경로 선택`,r.choices.map(routeName).join(' / '));}
+function advance(r:Run){r.phase='choice';r.choices=routes(r.stage,r.step+1,r.stageBase??r.stage,r.fixedGrades===true,r.sevenTiers===true);pushLog(r,'event',`다음 경로 선택`,r.choices.map(routeName).join(' / '));}
 export function finish(s:State,reason:Result['reason']){
   const r=s.core.run;if(!r)return;
   const c=s.core,from=c.level,oldHp=r.hp;
@@ -119,10 +146,10 @@ function settleBattle(s:State,r:Run){
   if(r.hp===0){
     pushLog(r,'danger','모험가 사망','추가 패널티 없음 · 누적 보상 유지',undefined,undefined,battleSummary(r,'death'));
   }else if(r.enemyHp===0){
-    const e=r.monster,bonus=first(s,r.stage,r.step),xp=exp(r.stage,e.level,bonus),g1=dice(e.level),g2=dice(e.level),gold=g1+g2,drop=dice(20),threshold=equipmentDropThreshold(e.grade);
+    const e=r.monster,bonus=first(s,r.stage,r.step),xp=exp(r.stage,e.level,bonus,r.sevenTiers===true),g1=dice(e.level),g2=dice(e.level),gold=g1+g2,drop=dice(20),threshold=equipmentDropThreshold(e.grade);
     r.reward.gold+=gold;r.reward.xp+=xp;
     pushLog(r,'event',`${e.grade===3?'보스 처치':'전투 승리'} · ${e.name}`,`모험가 HP ${r.hp}/${stats(s).hp}`,undefined,undefined,battleSummary(r,'victory'));
-    pushLog(r,'reward',`+${gold} G · +${xp} XP${bonus?' (첫 공략 +10%)':''}`,`골드 2d${e.level}: ${g1} + ${g2} · XP ${e.level} × (${r.stage}+9+${bonus?1:0})`);
+    pushLog(r,'reward',`+${gold} G · +${xp} XP${bonus?' (첫 공략 +10%)':''}`,`골드 2d${e.level}: ${g1} + ${g2} · XP ${baseExperience(r.stage,e.level,r.sevenTiers===true)}${bonus?' + 첫 처치 '+(xp-baseExperience(r.stage,e.level,r.sevenTiers===true)):''}`);
     if(drop>threshold){const i=createItem(e.level);r.reward.items.push(i);itemLog(r,i,`드랍 d20 ${drop}`,`기준 > ${threshold} · 확률 ${equipmentDropChance(e.grade)}%`);}
     else pushLog(r,'reward',`장비 없음 · d20 ${drop}`,`필요 d20 > ${threshold} · 확률 ${equipmentDropChance(e.grade)}%`);
     mark(s,r.stage,r.step,r.step===10);
